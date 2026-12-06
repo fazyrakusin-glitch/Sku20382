@@ -1,0 +1,6 @@
+{
+  "name": "SKU20282 Nota Interaktif: Katering & Hospitaliti",
+  "description": "Aplikasi nota pembelajaran interaktif Topik 1 SKU20282 (Pengenalan Kepada Katering dan Industri Hospitaliti) dengan visual 3D interaktif, peta minda, kuiz MCQ dan padanan, serta penjejak progres pembelajaran.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
