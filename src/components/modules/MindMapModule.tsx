@@ -9,15 +9,18 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { MIND_MAP_NODES } from '../../data/topik1Data';
-import type { AccentTone, ModuleId } from '../../types/course';
+import type { AccentTone, MindMapNodeData, ModuleId } from '../../types/course';
 
 interface MindMapModuleProps {
   exploredNodes: string[];
   onExploreNode: (nodeId: string) => void;
   onJumpToModule: (moduleId: ModuleId) => void;
+  nodes?: MindMapNodeData[];
+  nodeToModule?: Record<string, ModuleId>;
+  searchPlaceholder?: string;
 }
 
-const NODE_TO_MODULE: Record<string, ModuleId> = {
+const DEFAULT_NODE_TO_MODULE: Record<string, ModuleId> = {
   root: 'modul-1',
   asas: 'modul-1',
   komersial: 'modul-2',
@@ -54,36 +57,41 @@ export const MindMapModule: React.FC<MindMapModuleProps> = ({
   exploredNodes,
   onExploreNode,
   onJumpToModule,
+  nodes = MIND_MAP_NODES,
+  nodeToModule = DEFAULT_NODE_TO_MODULE,
+  searchPlaceholder = 'Cari cabang atau contoh (cth: RMT, ETS, McD, Pelita)...',
 }) => {
-  const [selectedId, setSelectedId] = useState<string>('root');
+  const [selectedId, setSelectedId] = useState<string>(nodes[0]?.id || 'root');
   const [searchQuery, setSearchQuery] = useState('');
   const [zoom, setZoom] = useState(1);
 
   const selectedNode = useMemo(
-    () => MIND_MAP_NODES.find((n) => n.id === selectedId) || MIND_MAP_NODES[0],
-    [selectedId]
+    () => nodes.find((n) => n.id === selectedId) || nodes[0],
+    [nodes, selectedId]
   );
 
   const matchedIds = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return new Set<string>();
     return new Set(
-      MIND_MAP_NODES.filter(
-        (n) =>
-          n.label.toLowerCase().includes(q) ||
-          n.definition.toLowerCase().includes(q) ||
-          n.examples.some((ex) => ex.toLowerCase().includes(q)) ||
-          n.keyPoints.some((kp) => kp.toLowerCase().includes(q))
-      ).map((n) => n.id)
+      nodes
+        .filter(
+          (n) =>
+            n.label.toLowerCase().includes(q) ||
+            n.definition.toLowerCase().includes(q) ||
+            n.examples.some((ex) => ex.toLowerCase().includes(q)) ||
+            n.keyPoints.some((kp) => kp.toLowerCase().includes(q))
+        )
+        .map((n) => n.id)
     );
-  }, [searchQuery]);
+  }, [nodes, searchQuery]);
 
   const handleSelect = (id: string) => {
     setSelectedId(id);
     onExploreNode(id);
   };
 
-  const rootNode = MIND_MAP_NODES[0];
+  const rootNode = nodes[0];
 
   return (
     <div className="space-y-6">
@@ -95,14 +103,14 @@ export const MindMapModule: React.FC<MindMapModuleProps> = ({
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Cari cabang atau contoh (cth: RMT, ETS, McD, Pelita)..."
+            placeholder={searchPlaceholder}
             className="w-full rounded-xl border border-slate-300 bg-slate-50 pl-9 pr-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-indigo-600 focus:outline-none"
           />
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-mono text-xs font-semibold text-teal-800 tabular-nums mr-1">
-            {exploredNodes.length}/{MIND_MAP_NODES.length} nod diteroka
+            {exploredNodes.length}/{nodes.length} nod diteroka
           </span>
           <div className="inline-flex items-center rounded-lg border border-slate-300 bg-slate-50 p-0.5">
             <button
@@ -173,7 +181,7 @@ export const MindMapModule: React.FC<MindMapModuleProps> = ({
                 className="absolute inset-0 pointer-events-none"
                 aria-hidden="true"
               >
-                {MIND_MAP_NODES.filter((n) => n.parentId === 'root').map((node) => {
+                {nodes.filter((n) => n.parentId === 'root').map((node) => {
                   const mx = (rootNode.x + node.x) / 2;
                   const my = (rootNode.y + node.y) / 2;
                   const isActive = selectedId === node.id || matchedIds.has(node.id);
@@ -200,7 +208,7 @@ export const MindMapModule: React.FC<MindMapModuleProps> = ({
               </svg>
 
               {/* Interactive Node Buttons */}
-              {MIND_MAP_NODES.map((node) => {
+              {nodes.map((node) => {
                 const isRoot = node.id === 'root';
                 const isSelected = selectedId === node.id;
                 const isExplored = exploredNodes.includes(node.id);
@@ -292,7 +300,7 @@ export const MindMapModule: React.FC<MindMapModuleProps> = ({
 
           <div className="border-t border-slate-100 pt-3">
             <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-              Contoh Konteks Malaysia
+              Contoh &amp; Aplikasi
             </h4>
             <ul className="mt-2 space-y-1.5">
               {selectedNode.examples.map((ex) => (
@@ -306,10 +314,10 @@ export const MindMapModule: React.FC<MindMapModuleProps> = ({
             </ul>
           </div>
 
-          {NODE_TO_MODULE[selectedNode.id] && (
+          {nodeToModule[selectedNode.id] && (
             <button
               type="button"
-              onClick={() => onJumpToModule(NODE_TO_MODULE[selectedNode.id])}
+              onClick={() => onJumpToModule(nodeToModule[selectedNode.id])}
               className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-800 transition-colors cursor-pointer"
             >
               <Compass className="h-4 w-4" />

@@ -47,6 +47,18 @@ export const PART_FOCUS_CAMERAS: Record<string, CameraFocusPreset> = {
   'wp-welfare': { camera: [-1.75, 1.85, 3.1], target: [-1.72, 1.18, 0] },
   'wp-profit': { camera: [1.75, 1.85, 3.1], target: [1.72, 1.18, 0] },
   'wp-fulcrum': { camera: [0, 2.35, 4.9], target: [0, 1.45, 0] },
+
+  // Topik 2 Modul 2: kitchen-brigade (Sistem Brigade Escoffier)
+  'kb-passe': { camera: [0.55, 2.15, 3.65], target: [0, 1.05, 1.25] },
+  'kb-saucier': { camera: [-1.35, 2.25, 1.65], target: [-1.55, 0.98, -0.75] },
+  'kb-garde': { camera: [-1.6, 2.15, 2.95], target: [-1.7, 0.95, 0.95] },
+  'kb-patissier': { camera: [1.55, 2.2, 1.85], target: [1.6, 1.02, -0.55] },
+
+  // Topik 2 Modul 5: cuisine-evolution (Haute Cuisine vs Nouvelle Cuisine)
+  'ce-classic': { camera: [-1.45, 2.15, 2.75], target: [-1.55, 0.88, 0.15] },
+  'ce-roux': { camera: [-0.75, 1.68, 2.45], target: [-0.85, 0.65, 1.1] },
+  'ce-nouvelle': { camera: [1.55, 2.1, 2.75], target: [1.55, 0.78, 0.15] },
+  'ce-puree': { camera: [0.85, 1.68, 2.4], target: [0.95, 0.62, 1.05] },
 };
 
 // ============================================================================
@@ -870,3 +882,467 @@ export function buildWelfareProfitScaleScene(scene: THREE.Scene): SceneControlle
     getInteractiveRoots: () => [fulcrumPart, welfarePart, profitPart],
   };
 }
+
+// ============================================================================
+// 5. TOPIK 2 MODUL 2: SISTEM BRIGADE DAPUR ESCOFFIER (Le Guide Culinaire 1903)
+// ============================================================================
+export function buildKitchenBrigadeScene(scene: THREE.Scene): SceneController {
+  const platform = createGroundPlatform(4.6, 0xf1f5f9);
+  scene.add(platform);
+
+  const root = new THREE.Group();
+  scene.add(root);
+
+  const steelMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.24, metalness: 0.78 });
+  const darkSteelMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.35, metalness: 0.6 });
+  const copperMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.25, metalness: 0.85 });
+  const brassMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.22, metalness: 0.88 });
+  const marbleMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.16, metalness: 0.05 });
+  const dishMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.15, clearcoat: 0.6 });
+
+  // 1. PASSE & EXECUTIVE CHEF / ABOYEUR (Front Center)
+  const passePart = new THREE.Group();
+  passePart.position.set(0, 0, 1.32);
+
+  const passBase = new THREE.Mesh(
+    new THREE.BoxGeometry(2.45, 0.88, 0.72),
+    new THREE.MeshStandardMaterial({ color: 0x312e81, roughness: 0.48 })
+  );
+  passBase.position.y = 0.44;
+  passePart.add(passBase);
+  const passDeck = new THREE.Mesh(new THREE.BoxGeometry(2.58, 0.08, 0.84), steelMat);
+  passDeck.position.y = 0.92;
+  passePart.add(passDeck);
+
+  // Overhead Heat Lamp Bridge
+  for (const lx of [-1.05, 1.05]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.78, 12), steelMat);
+    post.position.set(lx, 1.34, 0);
+    passePart.add(post);
+  }
+  const gantry = new THREE.Mesh(new THREE.BoxGeometry(2.26, 0.08, 0.12), steelMat);
+  gantry.position.set(0, 1.72, 0);
+  passePart.add(gantry);
+  for (const hx of [-0.55, 0, 0.55]) {
+    const shade = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.18, 16), brassMat);
+    shade.position.set(hx, 1.56, 0);
+    passePart.add(shade);
+    const glow = new THREE.Mesh(
+      new THREE.SphereGeometry(0.055, 12, 10),
+      new THREE.MeshStandardMaterial({ color: 0xfef3c7, emissive: 0xf59e0b, emissiveIntensity: 0.85 })
+    );
+    glow.position.set(hx, 1.46, 0);
+    passePart.add(glow);
+  }
+
+  // Sign on Passe Bridge
+  const passSignTex = createSignTexture('MEJA PASSE', 'SEMAKAN AKHIR · ABOYEUR', '#312e81', '#fbbf24');
+  const passSign = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.42, 0.34),
+    new THREE.MeshStandardMaterial({ map: passSignTex, roughness: 0.35 })
+  );
+  passSign.position.set(0, 1.94, 0.05);
+  passePart.add(passSign);
+
+  // Plated dishes waiting at Pass + Chef Toque Hat
+  for (const px of [-0.55, 0.15]) {
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.15, 0.03, 20), dishMat);
+    p.position.set(px, 0.975, 0.06);
+    passePart.add(p);
+    const entree = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.1, 0.11, 0.055, 14),
+      new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.45 })
+    );
+    entree.position.set(px, 1.01, 0.06);
+    passePart.add(entree);
+  }
+  const toqueBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.14, 18), dishMat);
+  toqueBrim.position.set(0.85, 1.03, 0.1);
+  passePart.add(toqueBrim);
+  const toqueTop = new THREE.Mesh(new THREE.SphereGeometry(0.145, 18, 12), dishMat);
+  toqueTop.scale.set(1, 0.8, 1);
+  toqueTop.position.set(0.85, 1.15, 0.1);
+  passePart.add(toqueTop);
+
+  tagPart(passePart, 'kb-passe');
+  root.add(passePart);
+
+  // 2. SAUCIER & ROTISSEUR (Back-Left Hot Range)
+  const saucierPart = new THREE.Group();
+  saucierPart.position.set(-1.52, 0, -0.78);
+
+  const stoveBody = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.88, 1.05), darkSteelMat);
+  stoveBody.position.y = 0.44;
+  saucierPart.add(stoveBody);
+  const stoveTop = new THREE.Mesh(new THREE.BoxGeometry(2.12, 0.08, 1.12), steelMat);
+  stoveTop.position.y = 0.92;
+  saucierPart.add(stoveTop);
+
+  // Glowing Burners + Copper Sauce Pots
+  for (const bx of [-0.52, 0.45]) {
+    const burner = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.24, 0.24, 0.03, 20),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, emissive: 0xea580c, emissiveIntensity: 0.45 })
+    );
+    burner.position.set(bx, 0.97, 0.12);
+    saucierPart.add(burner);
+  }
+  const stockPot = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.21, 0.28, 22), copperMat);
+  stockPot.position.set(-0.52, 1.12, 0.12);
+  saucierPart.add(stockPot);
+  const sauceFill = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.21, 0.21, 0.03, 20),
+    new THREE.MeshPhysicalMaterial({ color: 0xb45309, roughness: 0.22, clearcoat: 0.8 })
+  );
+  sauceFill.position.set(-0.52, 1.25, 0.12);
+  saucierPart.add(sauceFill);
+
+  const sautePan = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.19, 0.11, 22), copperMat);
+  sautePan.position.set(0.45, 1.03, 0.12);
+  saucierPart.add(sautePan);
+  const panHandle = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.025, 0.045), brassMat);
+  panHandle.position.set(0.75, 1.06, 0.26);
+  panHandle.rotation.y = -0.35;
+  saucierPart.add(panHandle);
+
+  const saucierTex = createSignTexture('SAUCIER', '5 SOS IBU & PANGGANG', '#b45309', '#fef3c7');
+  const saucierSign = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.5, 0.45),
+    new THREE.MeshStandardMaterial({ map: saucierTex, roughness: 0.35 })
+  );
+  saucierSign.position.set(0, 1.62, -0.45);
+  saucierPart.add(saucierSign);
+
+  tagPart(saucierPart, 'kb-saucier');
+  root.add(saucierPart);
+
+  // 3. GARDE MANGER (Left Cold Station)
+  const gardePart = new THREE.Group();
+  gardePart.position.set(-1.72, 0, 0.95);
+
+  const fridgeBase = new THREE.Mesh(
+    new THREE.BoxGeometry(1.42, 0.86, 0.92),
+    new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.45 })
+  );
+  fridgeBase.position.y = 0.43;
+  gardePart.add(fridgeBase);
+  const marbleTop = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.07, 0.98), marbleMat);
+  marbleTop.position.y = 0.9;
+  gardePart.add(marbleTop);
+
+  // Salad Bowl + Chilled Terrine Dome
+  const saladBowl = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.24, 0.14, 0.15, 22),
+    new THREE.MeshPhysicalMaterial({ color: 0xe0f2fe, roughness: 0.12, clearcoat: 0.7 })
+  );
+  saladBowl.position.set(-0.32, 1.01, 0.08);
+  gardePart.add(saladBowl);
+  for (let i = 0; i < 6; i++) {
+    const leaf = new THREE.Mesh(
+      new THREE.SphereGeometry(0.08, 10, 8),
+      new THREE.MeshStandardMaterial({ color: i % 2 === 0 ? 0x16a34a : 0x22c55e, roughness: 0.6 })
+    );
+    const ang = (i / 6) * Math.PI * 2;
+    leaf.position.set(-0.32 + Math.cos(ang) * 0.09, 1.09, 0.08 + Math.sin(ang) * 0.09);
+    gardePart.add(leaf);
+  }
+  const coldPlatter = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.03, 22), steelMat);
+  coldPlatter.position.set(0.32, 0.95, 0.02);
+  gardePart.add(coldPlatter);
+  const iceSculpt = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.16, 0),
+    new THREE.MeshPhysicalMaterial({
+      color: 0xe0f2fe,
+      roughness: 0.06,
+      transmission: 0.72,
+      transparent: true,
+      opacity: 0.82,
+    })
+  );
+  iceSculpt.position.set(0.32, 1.14, 0.02);
+  gardePart.add(iceSculpt);
+
+  tagPart(gardePart, 'kb-garde');
+  root.add(gardePart);
+
+  // 4. PATISSIER (Back-Right Pastry & Bakery Station)
+  const patissierPart = new THREE.Group();
+  patissierPart.position.set(1.62, 0, -0.55);
+
+  const pastryBase = new THREE.Mesh(
+    new THREE.BoxGeometry(1.75, 0.86, 1.05),
+    new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.4 })
+  );
+  pastryBase.position.y = 0.43;
+  patissierPart.add(pastryBase);
+  const pastryMarble = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.08, 1.12), marbleMat);
+  pastryMarble.position.y = 0.9;
+  patissierPart.add(pastryMarble);
+
+  // Charlotte Russe Tiered Cake & Stand Mixer
+  const cakeStand = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.14, 0.1, 20), brassMat);
+  cakeStand.position.set(-0.38, 0.99, 0.14);
+  patissierPart.add(cakeStand);
+  const cakeBody = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.22, 0.22, 0.2, 22),
+    new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.55 })
+  );
+  cakeBody.position.set(-0.38, 1.14, 0.14);
+  patissierPart.add(cakeBody);
+  const berryCrown = new THREE.Mesh(
+    new THREE.SphereGeometry(0.08, 14, 12),
+    new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.35 })
+  );
+  berryCrown.position.set(-0.38, 1.27, 0.14);
+  patissierPart.add(berryCrown);
+
+  const mixerBody = new THREE.Mesh(
+    new THREE.BoxGeometry(0.28, 0.36, 0.38),
+    new THREE.MeshStandardMaterial({ color: 0x4338ca, roughness: 0.3, metalness: 0.3 })
+  );
+  mixerBody.position.set(0.42, 1.12, 0.05);
+  patissierPart.add(mixerBody);
+  const mixerBowl = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.1, 0.16, 18), steelMat);
+  mixerBowl.position.set(0.42, 1.02, 0.22);
+  patissierPart.add(mixerBowl);
+
+  const patTex = createSignTexture('PÂTISSIER', 'PASTRI & MANISAN', '#4338ca', '#fbbf24');
+  const patSign = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.4, 0.42),
+    new THREE.MeshStandardMaterial({ map: patTex, roughness: 0.35 })
+  );
+  patSign.position.set(0, 1.6, -0.45);
+  patissierPart.add(patSign);
+
+  tagPart(patissierPart, 'kb-patissier');
+  root.add(patissierPart);
+
+  // Animated Service Workflow Arrows connecting stations to Meja Passe
+  const flowGroup = new THREE.Group();
+  const flowDots: { mesh: THREE.Mesh; start: THREE.Vector3; end: THREE.Vector3; offset: number }[] = [];
+  const routes: [THREE.Vector3, THREE.Vector3, number][] = [
+    [new THREE.Vector3(-1.3, 0.04, -0.2), new THREE.Vector3(-0.3, 0.04, 1.0), 0],
+    [new THREE.Vector3(-1.1, 0.04, 0.95), new THREE.Vector3(-0.6, 0.04, 1.25), 0.33],
+    [new THREE.Vector3(1.3, 0.04, -0.1), new THREE.Vector3(0.45, 0.04, 1.0), 0.66],
+  ];
+  for (const [s, e, off] of routes) {
+    const dot = new THREE.Mesh(
+      new THREE.SphereGeometry(0.08, 12, 10),
+      new THREE.MeshStandardMaterial({ color: 0x0f766e, emissive: 0x14b8a6, emissiveIntensity: 0.6 })
+    );
+    flowGroup.add(dot);
+    flowDots.push({ mesh: dot, start: s, end: e, offset: off });
+  }
+  root.add(flowGroup);
+
+  let explodeTarget = 0;
+  let explodeCur = 0;
+  let showFlow = true;
+
+  return {
+    setParam: (key, val) => {
+      if (key === 'exploded') explodeTarget = val ? 1 : 0;
+      if (key === 'brigadeFlow') showFlow = Boolean(val);
+    },
+    update: (dt, elapsed) => {
+      explodeCur = THREE.MathUtils.damp(explodeCur, explodeTarget, 5.5, dt);
+      passePart.position.z = 1.32 + explodeCur * 0.55;
+      saucierPart.position.set(-1.52 - explodeCur * 0.45, 0, -0.78 - explodeCur * 0.35);
+      gardePart.position.set(-1.72 - explodeCur * 0.5, 0, 0.95 + explodeCur * 0.25);
+      patissierPart.position.set(1.62 + explodeCur * 0.45, 0, -0.55 - explodeCur * 0.35);
+
+      flowGroup.visible = showFlow;
+      if (showFlow) {
+        for (const item of flowDots) {
+          const t = (elapsed * 0.55 + item.offset) % 1;
+          item.mesh.position.lerpVectors(item.start, item.end, t);
+          item.mesh.position.y = 0.08 + Math.sin(t * Math.PI) * 0.14;
+        }
+      }
+    },
+    getInteractiveRoots: () => [passePart, saucierPart, gardePart, patissierPart],
+  };
+}
+
+// ============================================================================
+// 6. TOPIK 2 MODUL 5: EVOLUSI HAUTE CUISINE (1830) VS NOUVELLE CUISINE (1970)
+// ============================================================================
+export function buildCuisineEvolutionScene(scene: THREE.Scene): SceneController {
+  const platform = createGroundPlatform(4.5, 0xf8fafc);
+  scene.add(platform);
+
+  const root = new THREE.Group();
+  scene.add(root);
+
+  // Center Brass Era Divider
+  const divider = new THREE.Mesh(
+    new THREE.BoxGeometry(0.05, 0.04, 4.8),
+    new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.3, metalness: 0.7 })
+  );
+  divider.position.y = 0.02;
+  root.add(divider);
+
+  const silverMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.16, metalness: 0.88 });
+  const porcelainMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.12, clearcoat: 0.7 });
+  const brassMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.25, metalness: 0.82 });
+
+  // LEFT SIDE: HAUTE CUISINE (CAREME / KLASIK)
+  const classicGroup = new THREE.Group();
+  classicGroup.position.set(-1.55, 0, 0.15);
+  root.add(classicGroup);
+
+  const classicPedestal = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.15, 1.24, 0.36, 32),
+    new THREE.MeshStandardMaterial({ color: 0x312e81, roughness: 0.45 })
+  );
+  classicPedestal.position.y = 0.18;
+  classicGroup.add(classicPedestal);
+
+  const classicPart = new THREE.Group();
+  classicPart.position.y = 0.38;
+  // Ornate tiered silver banquet tray
+  const silverPlatter = new THREE.Mesh(new THREE.CylinderGeometry(0.84, 0.72, 0.06, 32), silverMat);
+  classicPart.add(silverPlatter);
+  const tier1 = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.45, 0.52, 0.26, 24),
+    new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.48 })
+  );
+  tier1.position.y = 0.16;
+  classicPart.add(tier1);
+  const tier2 = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.28, 0.34, 0.24, 24),
+    new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.45 })
+  );
+  tier2.position.y = 0.41;
+  classicPart.add(tier2);
+  const goldFinial = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), brassMat);
+  goldFinial.position.y = 0.64;
+  classicPart.add(goldFinial);
+  // Carved garnish rosettes around platter
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const garnish = new THREE.Mesh(
+      new THREE.SphereGeometry(0.085, 12, 10),
+      new THREE.MeshStandardMaterial({ color: i % 2 === 0 ? 0xfbbf24 : 0x15803d, roughness: 0.45 })
+    );
+    garnish.position.set(Math.cos(a) * 0.64, 0.09, Math.sin(a) * 0.64);
+    classicPart.add(garnish);
+  }
+  tagPart(classicPart, 'ce-classic');
+  classicGroup.add(classicPart);
+
+  // Heavy Copper Roux Sauceboat
+  const rouxPart = new THREE.Group();
+  rouxPart.position.set(0.7, 0.36, 0.95);
+  const boatBody = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.26, 0.16, 0.18, 22),
+    new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.25, metalness: 0.82 })
+  );
+  boatBody.scale.set(1.3, 1, 0.85);
+  boatBody.position.y = 0.12;
+  rouxPart.add(boatBody);
+  const thickSauce = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.23, 0.23, 0.04, 20),
+    new THREE.MeshPhysicalMaterial({ color: 0xfef3c7, roughness: 0.25, clearcoat: 0.6 })
+  );
+  thickSauce.scale.set(1.25, 1, 0.82);
+  thickSauce.position.y = 0.2;
+  rouxPart.add(thickSauce);
+  // Flour + Butter block next to boat
+  const butter = new THREE.Mesh(
+    new THREE.BoxGeometry(0.16, 0.1, 0.12),
+    new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.45 })
+  );
+  butter.position.set(-0.34, 0.05, 0.08);
+  rouxPart.add(butter);
+  tagPart(rouxPart, 'ce-roux');
+  classicGroup.add(rouxPart);
+
+  // RIGHT SIDE: NOUVELLE CUISINE (AU NATUREL & REDUCTION)
+  const nouvelleGroup = new THREE.Group();
+  nouvelleGroup.position.set(1.55, 0, 0.15);
+  root.add(nouvelleGroup);
+
+  const nouvellePedestal = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.15, 1.24, 0.36, 32),
+    new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.45 })
+  );
+  nouvellePedestal.position.y = 0.18;
+  nouvelleGroup.add(nouvellePedestal);
+
+  const nouvellePart = new THREE.Group();
+  nouvellePart.position.y = 0.38;
+  const widePlate = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 0.64, 0.05, 36), porcelainMat);
+  nouvellePart.add(widePlate);
+  // Seared minimalist fillet + crisp vibrant green asparagus + micro-herbs
+  const searedFillet = new THREE.Mesh(
+    new THREE.BoxGeometry(0.42, 0.12, 0.28),
+    new THREE.MeshPhysicalMaterial({ color: 0xf97316, roughness: 0.32, clearcoat: 0.45 })
+  );
+  searedFillet.position.set(0.04, 0.11, -0.04);
+  searedFillet.rotation.y = 0.22;
+  nouvellePart.add(searedFillet);
+  for (let s = 0; s < 3; s++) {
+    const spear = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.022, 0.026, 0.56, 10),
+      new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.35 })
+    );
+    spear.rotation.z = Math.PI / 2;
+    spear.rotation.y = -0.25 + s * 0.08;
+    spear.position.set(-0.08, 0.06, 0.18 + s * 0.06);
+    nouvellePart.add(spear);
+  }
+  tagPart(nouvellePart, 'ce-nouvelle');
+  nouvelleGroup.add(nouvellePart);
+
+  // Reduction Droplets & Natural Vegetable Puree Swoosh
+  const pureePart = new THREE.Group();
+  pureePart.position.set(-0.6, 0.36, 0.9);
+  const smallSaucer = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.2, 0.05, 24), porcelainMat);
+  smallSaucer.position.y = 0.03;
+  pureePart.add(smallSaucer);
+  const pureeSwoosh = new THREE.Mesh(
+    new THREE.SphereGeometry(0.14, 16, 10),
+    new THREE.MeshPhysicalMaterial({ color: 0xf59e0b, roughness: 0.2, clearcoat: 0.75 })
+  );
+  pureeSwoosh.scale.set(1.3, 0.22, 0.7);
+  pureeSwoosh.position.y = 0.075;
+  pureePart.add(pureeSwoosh);
+  for (let d = 0; d < 3; d++) {
+    const drop = new THREE.Mesh(
+      new THREE.SphereGeometry(0.035 - d * 0.006, 12, 10),
+      new THREE.MeshPhysicalMaterial({ color: 0x991b1b, roughness: 0.15, clearcoat: 0.9 })
+    );
+    drop.scale.y = 0.35;
+    drop.position.set(0.14 + d * 0.06, 0.065, -0.08 + d * 0.05);
+    pureePart.add(drop);
+  }
+  tagPart(pureePart, 'ce-puree');
+  nouvelleGroup.add(pureePart);
+
+  let explodeTarget = 0;
+  let explodeCur = 0;
+  let evolutionFocus = 50; // 0 = classic highlight, 50 = balanced, 100 = nouvelle highlight
+
+  return {
+    setParam: (key, val) => {
+      if (key === 'exploded') explodeTarget = val ? 1 : 0;
+      if (key === 'evolutionFocus') evolutionFocus = Number(val);
+    },
+    update: (dt) => {
+      explodeCur = THREE.MathUtils.damp(explodeCur, explodeTarget, 5.5, dt);
+      const classicLift = evolutionFocus < 40 ? 0.24 : 0;
+      const nouvelleLift = evolutionFocus > 60 ? 0.24 : 0;
+
+      classicGroup.position.y = THREE.MathUtils.damp(classicGroup.position.y, classicLift, 5, dt);
+      nouvelleGroup.position.y = THREE.MathUtils.damp(nouvelleGroup.position.y, nouvelleLift, 5, dt);
+
+      classicPart.position.y = 0.38 + explodeCur * 0.48;
+      rouxPart.position.y = 0.36 + explodeCur * 0.28;
+      nouvellePart.position.y = 0.38 + explodeCur * 0.48;
+      pureePart.position.y = 0.36 + explodeCur * 0.28;
+    },
+    getInteractiveRoots: () => [classicPart, rouxPart, nouvellePart, pureePart],
+  };
+}
+

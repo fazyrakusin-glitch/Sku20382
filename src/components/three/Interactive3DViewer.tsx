@@ -13,16 +13,21 @@ import {
   ZoomIn,
 } from 'lucide-react';
 import { THREE_D_PARTS } from '../../data/topik1Data';
+import { TOPIK2_THREE_D_PARTS } from '../../data/topik2Data';
 import type { Scene3DType } from '../../types/course';
 import {
   buildAirlineTrayScene,
   buildBanquetHotelScene,
+  buildCuisineEvolutionScene,
   buildFranchiseKioskScene,
+  buildKitchenBrigadeScene,
   buildWelfareProfitScaleScene,
   PART_FOCUS_CAMERAS,
   type SceneController,
 } from './sceneBuilders';
 import { createStudioLighting, disposeHierarchy, isSoftwareGl } from './threeUtils';
+
+const ALL_THREE_D_PARTS = { ...THREE_D_PARTS, ...TOPIK2_THREE_D_PARTS };
 
 interface Interactive3DViewerProps {
   sceneType: Scene3DType;
@@ -37,6 +42,8 @@ const SCENE_PART_LISTS: Record<Scene3DType, string[]> = {
   'airline-tray': ['at-satay', 'at-sauce', 'at-cover', 'at-cutlery', 'at-base'],
   'franchise-kiosk': ['fk-signage', 'fk-menu', 'fk-counter', 'fk-kitchen'],
   'welfare-profit-scale': ['wp-welfare', 'wp-profit', 'wp-fulcrum'],
+  'kitchen-brigade': ['kb-passe', 'kb-saucier', 'kb-garde', 'kb-patissier'],
+  'cuisine-evolution': ['ce-classic', 'ce-roux', 'ce-nouvelle', 'ce-puree'],
 };
 
 const SCENE_CAMERA_POS: Record<Scene3DType, { cam: [number, number, number]; target: [number, number, number] }> = {
@@ -44,6 +51,8 @@ const SCENE_CAMERA_POS: Record<Scene3DType, { cam: [number, number, number]; tar
   'airline-tray': { cam: [2.2, 2.55, 3.85], target: [0, 0.45, 0] },
   'franchise-kiosk': { cam: [3.4, 2.8, 5.4], target: [0, 1.0, 0] },
   'welfare-profit-scale': { cam: [0, 2.5, 6.1], target: [0, 1.15, 0] },
+  'kitchen-brigade': { cam: [2.8, 3.35, 5.8], target: [0, 0.95, 0.15] },
+  'cuisine-evolution': { cam: [0, 3.1, 6.2], target: [0, 0.85, 0.2] },
 };
 
 export const Interactive3DViewer: React.FC<Interactive3DViewerProps> = ({
@@ -74,6 +83,8 @@ export const Interactive3DViewer: React.FC<Interactive3DViewerProps> = ({
   const [menuMode, setMenuMode] = useState<'local' | 'global'>('local');
   const [welfareWeight, setWelfareWeight] = useState(50);
   const [profitWeight, setProfitWeight] = useState(50);
+  const [brigadeFlow, setBrigadeFlow] = useState(true);
+  const [evolutionFocus, setEvolutionFocus] = useState(50);
   const [controlsOpen, setControlsOpen] = useState(true);
   const [contextLost, setContextLost] = useState(false);
 
@@ -94,6 +105,8 @@ export const Interactive3DViewer: React.FC<Interactive3DViewerProps> = ({
     setMenuMode('local');
     setWelfareWeight(50);
     setProfitWeight(50);
+    setBrigadeFlow(true);
+    setEvolutionFocus(50);
     zoomGoalRef.current.active = false;
   }, [sceneType]);
 
@@ -117,6 +130,16 @@ export const Interactive3DViewer: React.FC<Interactive3DViewerProps> = ({
     controllerRef.current?.setParam('profitWeight', profitWeight);
     requestRenderRef.current();
   }, [welfareWeight, profitWeight]);
+
+  useEffect(() => {
+    controllerRef.current?.setParam('brigadeFlow', brigadeFlow);
+    requestRenderRef.current();
+  }, [brigadeFlow]);
+
+  useEffect(() => {
+    controllerRef.current?.setParam('evolutionFocus', evolutionFocus);
+    requestRenderRef.current();
+  }, [evolutionFocus]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -160,6 +183,8 @@ export const Interactive3DViewer: React.FC<Interactive3DViewerProps> = ({
     if (sceneType === 'banquet-hotel') controller = buildBanquetHotelScene(scene);
     else if (sceneType === 'airline-tray') controller = buildAirlineTrayScene(scene);
     else if (sceneType === 'franchise-kiosk') controller = buildFranchiseKioskScene(scene);
+    else if (sceneType === 'kitchen-brigade') controller = buildKitchenBrigadeScene(scene);
+    else if (sceneType === 'cuisine-evolution') controller = buildCuisineEvolutionScene(scene);
     else controller = buildWelfareProfitScaleScene(scene);
     controllerRef.current = controller;
 
@@ -204,7 +229,7 @@ export const Interactive3DViewer: React.FC<Interactive3DViewerProps> = ({
       const hits = raycaster.intersectObjects(controller.getInteractiveRoots(), true);
       if (hits.length > 0) {
         const hitPart = hits[0].object.userData.partId as string | undefined;
-        if (hitPart && THREE_D_PARTS[hitPart]) {
+        if (hitPart && ALL_THREE_D_PARTS[hitPart]) {
           setSelectedPartId(hitPart);
           onExplorePart(hitPart);
           zoomToPart(hitPart);
@@ -315,7 +340,7 @@ export const Interactive3DViewer: React.FC<Interactive3DViewerProps> = ({
     requestRenderRef.current();
   };
 
-  const activePart = THREE_D_PARTS[selectedPartId] || THREE_D_PARTS[partIds[0]];
+  const activePart = ALL_THREE_D_PARTS[selectedPartId] || ALL_THREE_D_PARTS[partIds[0]];
   const exploredInScene = partIds.filter((id) => exploredParts.includes(id)).length;
 
   const toneStyle =
@@ -578,6 +603,96 @@ export const Interactive3DViewer: React.FC<Interactive3DViewerProps> = ({
                     </div>
                   </div>
                 )}
+                {sceneType === 'kitchen-brigade' && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setExploded((v) => !v)}
+                      className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                        exploded
+                          ? 'bg-indigo-700 text-white'
+                          : 'border border-slate-300 bg-slate-50 text-slate-800 hover:bg-slate-100'
+                      }`}
+                    >
+                      <Layers className="h-3.5 w-3.5" />
+                      {exploded ? 'Cantum Susunan Stesen' : 'Cerakin Stesen Brigade'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setBrigadeFlow((v) => !v)}
+                      className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                        brigadeFlow
+                          ? 'bg-teal-700 text-white'
+                          : 'border border-slate-300 bg-slate-50 text-slate-800 hover:bg-slate-100'
+                      }`}
+                    >
+                      <Waves className="h-3.5 w-3.5" />
+                      {brigadeFlow ? 'Aliran Kerja ke Passe: AKTIF' : 'Tunjuk Aliran Kerja Brigade'}
+                    </button>
+                  </>
+                )}
+
+                {sceneType === 'cuisine-evolution' && (
+                  <div className="w-full flex flex-wrap items-center justify-between gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setExploded((v) => !v)}
+                      className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                        exploded
+                          ? 'bg-indigo-700 text-white'
+                          : 'border border-slate-300 bg-slate-50 text-slate-800 hover:bg-slate-100'
+                      }`}
+                    >
+                      <Layers className="h-3.5 w-3.5" />
+                      {exploded ? 'Turunkan Komponen' : 'Cerakin Hidangan & Sos'}
+                    </button>
+
+                    <div className="inline-flex rounded-lg border border-slate-300 bg-slate-50 p-0.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEvolutionFocus(15);
+                          handleSelectChip('ce-classic');
+                        }}
+                        className={`rounded-md px-2.5 py-1 text-xs font-semibold cursor-pointer ${
+                          evolutionFocus < 40
+                            ? 'bg-amber-600 text-white'
+                            : 'text-slate-700 hover:text-slate-900'
+                        }`}
+                      >
+                        Fokus Haute (1830)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEvolutionFocus(50);
+                          handleResetCamera();
+                        }}
+                        className={`rounded-md px-2.5 py-1 text-xs font-semibold cursor-pointer ${
+                          evolutionFocus >= 40 && evolutionFocus <= 60
+                            ? 'bg-indigo-700 text-white'
+                            : 'text-slate-700 hover:text-slate-900'
+                        }`}
+                      >
+                        Banding Serentak
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEvolutionFocus(85);
+                          handleSelectChip('ce-nouvelle');
+                        }}
+                        className={`rounded-md px-2.5 py-1 text-xs font-semibold cursor-pointer ${
+                          evolutionFocus > 60
+                            ? 'bg-teal-700 text-white'
+                            : 'text-slate-700 hover:text-slate-900'
+                        }`}
+                      >
+                        Fokus Nouvelle (1970)
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -592,7 +707,7 @@ export const Interactive3DViewer: React.FC<Interactive3DViewerProps> = ({
               </p>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {partIds.map((pid) => {
-                  const p = THREE_D_PARTS[pid];
+                  const p = ALL_THREE_D_PARTS[pid];
                   const isActive = pid === selectedPartId;
                   const isSeen = exploredParts.includes(pid);
                   return (

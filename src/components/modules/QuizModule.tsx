@@ -5,19 +5,27 @@ import {
   HelpCircle,
   Link2,
   RotateCcw,
+  Send,
   Sparkles,
   XCircle,
 } from 'lucide-react';
 import { MATCHING_ITEMS, MCQ_QUESTIONS } from '../../data/topik1Data';
+import type { MatchingItem, McqQuestion } from '../../types/course';
 
 interface QuizModuleProps {
   mcqBestScore: number | null;
   matchingBestScore: number | null;
   onSaveMcqScore: (score: number, total: number) => void;
   onSaveMatchingScore: (score: number, total: number) => void;
+  onOpenAssignment?: () => void;
+  mcqQuestions?: McqQuestion[];
+  matchingItems?: MatchingItem[];
+  matchingCategories?: { id: string; label: string }[];
+  matchingTitle?: string;
+  matchingColumnTitle?: string;
 }
 
-const MATCHING_CATEGORIES = [
+const DEFAULT_MATCHING_CATEGORIES = [
   { id: 'komersial', label: '1. Katering Komersial' },
   { id: 'pelancongan', label: '2. Katering Industri Pelancongan' },
   { id: 'awam', label: '3. Katering Sektor Awam' },
@@ -31,6 +39,12 @@ export const QuizModule: React.FC<QuizModuleProps> = ({
   matchingBestScore,
   onSaveMcqScore,
   onSaveMatchingScore,
+  onOpenAssignment,
+  mcqQuestions = MCQ_QUESTIONS,
+  matchingItems = MATCHING_ITEMS,
+  matchingCategories = DEFAULT_MATCHING_CATEGORIES,
+  matchingTitle = 'Padankan Contoh Konteks Malaysia dengan Kategori Tepat',
+  matchingColumnTitle = 'Lajur B: 6 Kategori Katering Topik 1',
 }) => {
   const [activeTab, setActiveTab] = useState<'mcq' | 'matching'>('mcq');
 
@@ -40,17 +54,17 @@ export const QuizModule: React.FC<QuizModuleProps> = ({
   const [showHint, setShowHint] = useState(false);
   const [mcqFinished, setMcqFinished] = useState(false);
 
-  const currentQ = MCQ_QUESTIONS[qIndex];
+  const currentQ = mcqQuestions[qIndex] || mcqQuestions[0];
   const currentSelected = selectedAnswers[currentQ.id];
   const hasAnsweredCurrent = currentSelected !== undefined;
 
   const currentMcqScore = useMemo(
     () =>
-      MCQ_QUESTIONS.reduce(
+      mcqQuestions.reduce(
         (acc, q) => (selectedAnswers[q.id] === q.correctIndex ? acc + 1 : acc),
         0
       ),
-    [selectedAnswers]
+    [mcqQuestions, selectedAnswers]
   );
 
   const handleSelectOption = (optIndex: number) => {
@@ -60,11 +74,11 @@ export const QuizModule: React.FC<QuizModuleProps> = ({
 
   const handleNextQuestion = () => {
     setShowHint(false);
-    if (qIndex < MCQ_QUESTIONS.length - 1) {
+    if (qIndex < mcqQuestions.length - 1) {
       setQIndex((i) => i + 1);
     } else {
       setMcqFinished(true);
-      onSaveMcqScore(currentMcqScore, MCQ_QUESTIONS.length);
+      onSaveMcqScore(currentMcqScore, mcqQuestions.length);
     }
   };
 
@@ -76,17 +90,17 @@ export const QuizModule: React.FC<QuizModuleProps> = ({
   };
 
   // --- Bahagian B: Matching State ---
-  const [activePromptId, setActivePromptId] = useState<string | null>(MATCHING_ITEMS[0].id);
+  const [activePromptId, setActivePromptId] = useState<string | null>(matchingItems[0]?.id || null);
   const [pairs, setPairs] = useState<Record<string, string>>({});
   const [matchingChecked, setMatchingChecked] = useState(false);
 
   const matchingScore = useMemo(
     () =>
-      MATCHING_ITEMS.reduce(
+      matchingItems.reduce(
         (acc, item) => (pairs[item.id] === item.categoryId ? acc + 1 : acc),
         0
       ),
-    [pairs]
+    [matchingItems, pairs]
   );
 
   const handleAssignCategory = (categoryId: string) => {
@@ -102,7 +116,7 @@ export const QuizModule: React.FC<QuizModuleProps> = ({
     });
 
     // Auto advance to next unpaired prompt
-    const nextUnpaired = MATCHING_ITEMS.find(
+    const nextUnpaired = matchingItems.find(
       (item) => item.id !== activePromptId && !pairs[item.id]
     );
     if (nextUnpaired) setActivePromptId(nextUnpaired.id);
@@ -110,16 +124,16 @@ export const QuizModule: React.FC<QuizModuleProps> = ({
 
   const handleCheckMatching = () => {
     setMatchingChecked(true);
-    onSaveMatchingScore(matchingScore, MATCHING_ITEMS.length);
+    onSaveMatchingScore(matchingScore, matchingItems.length);
   };
 
   const handleResetMatching = () => {
     setPairs({});
     setMatchingChecked(false);
-    setActivePromptId(MATCHING_ITEMS[0].id);
+    setActivePromptId(matchingItems[0]?.id || null);
   };
 
-  const allPaired = Object.keys(pairs).length === MATCHING_ITEMS.length;
+  const allPaired = Object.keys(pairs).length === matchingItems.length;
 
   return (
     <div className="space-y-6">
@@ -135,7 +149,7 @@ export const QuizModule: React.FC<QuizModuleProps> = ({
                 : 'text-slate-700 hover:text-slate-950'
             }`}
           >
-            Bahagian A: Kuiz MCQ ({MCQ_QUESTIONS.length} Soalan)
+            Bahagian A: Kuiz MCQ ({mcqQuestions.length} Soalan)
           </button>
           <button
             type="button"
@@ -146,7 +160,7 @@ export const QuizModule: React.FC<QuizModuleProps> = ({
                 : 'text-slate-700 hover:text-slate-950'
             }`}
           >
-            Bahagian B: Kuiz Padanan ({MATCHING_ITEMS.length} Pasangan)
+            Bahagian B: Kuiz Padanan ({matchingItems.length} Pasangan)
           </button>
         </div>
 
@@ -154,7 +168,7 @@ export const QuizModule: React.FC<QuizModuleProps> = ({
           <span className="font-mono tabular-nums">
             Skor Terbaik MCQ:{' '}
             <strong className="text-indigo-800">
-              {mcqBestScore !== null ? `${mcqBestScore}/${MCQ_QUESTIONS.length}` : 'Belum cuba'}
+              {mcqBestScore !== null ? `${mcqBestScore}/${mcqQuestions.length}` : 'Belum cuba'}
             </strong>
           </span>
           <span className="text-slate-300">|</span>
@@ -162,7 +176,7 @@ export const QuizModule: React.FC<QuizModuleProps> = ({
             Skor Terbaik Padanan:{' '}
             <strong className="text-teal-800">
               {matchingBestScore !== null
-                ? `${matchingBestScore}/${MATCHING_ITEMS.length}`
+                ? `${matchingBestScore}/${matchingItems.length}`
                 : 'Belum cuba'}
             </strong>
           </span>
@@ -180,14 +194,14 @@ export const QuizModule: React.FC<QuizModuleProps> = ({
                   {currentQ.moduleRef}
                 </span>
                 <span className="font-mono text-xs font-semibold text-slate-600 tabular-nums">
-                  Soalan {qIndex + 1} / {MCQ_QUESTIONS.length}
+                  Soalan {qIndex + 1} / {mcqQuestions.length}
                 </span>
               </div>
 
               <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
                 <div
                   className="h-full rounded-full bg-indigo-700 transition-all duration-300"
-                  style={{ width: `${((qIndex + 1) / MCQ_QUESTIONS.length) * 100}%` }}
+                  style={{ width: `${((qIndex + 1) / mcqQuestions.length) * 100}%` }}
                 />
               </div>
 
@@ -305,7 +319,7 @@ export const QuizModule: React.FC<QuizModuleProps> = ({
                   onClick={handleNextQuestion}
                   className="inline-flex items-center gap-2 rounded-xl bg-indigo-700 px-5 py-2.5 text-sm font-bold text-white hover:bg-indigo-800 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer transition-colors"
                 >
-                  {qIndex < MCQ_QUESTIONS.length - 1 ? 'Soalan Seterusnya' : 'Lihat Keputusan MCQ'}
+                  {qIndex < mcqQuestions.length - 1 ? 'Soalan Seterusnya' : 'Lihat Keputusan MCQ'}
                 </button>
               </div>
             </div>
@@ -319,13 +333,13 @@ export const QuizModule: React.FC<QuizModuleProps> = ({
                   Keputusan Kuiz Aneka Pilihan
                 </p>
                 <h3 className="mt-1 font-display text-3xl font-extrabold text-slate-900 tabular-nums">
-                  {currentMcqScore} / {MCQ_QUESTIONS.length} Betul
+                  {currentMcqScore} / {mcqQuestions.length} Betul
                 </h3>
                 <p className="mt-2 text-base text-slate-600 max-w-lg mx-auto">
                   {currentMcqScore >= 8
-                    ? 'Cemerlang! Anda telah menguasai kesemua 6 kategori katering dan perbezaan sektor awam vs. swasta.'
+                    ? 'Cemerlang! Kefahaman anda terhadap nota dan konsep topik ini amat kukuh.'
                     : currentMcqScore >= 6
-                    ? 'Bagus! Kefahaman asas anda kukuh. Teruskan ke Bahagian B (Padanan) untuk pengukuhan.'
+                    ? 'Bagus! Teruskan ke Bahagian B (Padanan) untuk pengukuhan lanjut.'
                     : 'Anda disarankan menyemak semula nota modul atau Peta Minda sebelum mencuba semula.'}
                 </p>
               </div>
@@ -346,6 +360,16 @@ export const QuizModule: React.FC<QuizModuleProps> = ({
                   <Sparkles className="h-4 w-4" />
                   Teruskan ke Kuiz Padanan
                 </button>
+                {onOpenAssignment && (
+                  <button
+                    type="button"
+                    onClick={onOpenAssignment}
+                    className="inline-flex items-center gap-2 rounded-xl bg-amber-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-amber-700 cursor-pointer"
+                  >
+                    <Send className="h-4 w-4" />
+                    Hantar Latihan Kendiri ke Telegram
+                  </button>
+                )}
               </div>
             </div>
           )}
@@ -358,14 +382,14 @@ export const QuizModule: React.FC<QuizModuleProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 className="font-display text-xl font-bold text-slate-900">
-                Padankan Contoh Konteks Malaysia dengan Kategori Tepat
+                {matchingTitle}
               </h3>
               <p className="text-sm text-slate-600 mt-0.5">
-                Langkah 1: Pilih satu kad contoh di sebelah kiri. Langkah 2: Klik kategori padanannya di sebelah kanan.
+                Langkah 1: Pilih satu kad di sebelah kiri. Langkah 2: Klik padanannya di sebelah kanan.
               </p>
             </div>
             <span className="font-mono text-xs font-bold text-teal-800 tabular-nums">
-              {Object.keys(pairs).length}/{MATCHING_ITEMS.length} dipadankan
+              {Object.keys(pairs).length}/{matchingItems.length} dipadankan
             </span>
           </div>
 
@@ -373,11 +397,11 @@ export const QuizModule: React.FC<QuizModuleProps> = ({
             {/* Left Column: Real-world Prompts */}
             <div className="space-y-2.5">
               <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                Lajur A: Contoh &amp; Ciri Industri
+                Lajur A: Fakta &amp; Ciri
               </p>
-              {MATCHING_ITEMS.map((item, idx) => {
+              {matchingItems.map((item, idx) => {
                 const assignedCatId = pairs[item.id];
-                const assignedCat = MATCHING_CATEGORIES.find((c) => c.id === assignedCatId);
+                const assignedCat = matchingCategories.find((c) => c.id === assignedCatId);
                 const isSelected = activePromptId === item.id && !matchingChecked;
                 const isCorrect = matchingChecked && assignedCatId === item.categoryId;
                 const isWrong = matchingChecked && assignedCatId !== item.categoryId;
@@ -435,12 +459,12 @@ export const QuizModule: React.FC<QuizModuleProps> = ({
             {/* Right Column: Categories */}
             <div className="space-y-2.5">
               <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                Lajur B: 6 Kategori Katering Topik 1
+                {matchingColumnTitle}
               </p>
-              {MATCHING_CATEGORIES.map((cat) => {
+              {matchingCategories.map((cat) => {
                 const usedByEntry = Object.entries(pairs).find(([, v]) => v === cat.id);
                 const usedIdx = usedByEntry
-                  ? MATCHING_ITEMS.findIndex((m) => m.id === usedByEntry[0]) + 1
+                  ? matchingItems.findIndex((m) => m.id === usedByEntry[0]) + 1
                   : null;
                 return (
                   <button
@@ -471,13 +495,25 @@ export const QuizModule: React.FC<QuizModuleProps> = ({
               })}
 
               {matchingChecked && (
-                <div className="mt-4 rounded-xl border border-teal-200 bg-teal-50 p-4">
-                  <p className="text-xs font-bold uppercase tracking-wider text-teal-800">
-                    Keputusan Kuiz Padanan
-                  </p>
-                  <p className="mt-1 font-display text-2xl font-extrabold text-teal-950 tabular-nums">
-                    {matchingScore} / {MATCHING_ITEMS.length} Padanan Tepat
-                  </p>
+                <div className="mt-4 rounded-xl border border-teal-200 bg-teal-50 p-4 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-wider text-teal-800">
+                      Keputusan Kuiz Padanan
+                    </p>
+                    <p className="mt-1 font-display text-2xl font-extrabold text-teal-950 tabular-nums">
+                      {matchingScore} / {matchingItems.length} Padanan Tepat
+                    </p>
+                  </div>
+                  {onOpenAssignment && (
+                    <button
+                      type="button"
+                      onClick={onOpenAssignment}
+                      className="inline-flex items-center gap-2 rounded-xl bg-amber-600 px-4 py-2 text-xs font-bold text-white hover:bg-amber-700 cursor-pointer"
+                    >
+                      <Send className="h-3.5 w-3.5" />
+                      Terus ke Latihan Telegram
+                    </button>
+                  )}
                 </div>
               )}
             </div>

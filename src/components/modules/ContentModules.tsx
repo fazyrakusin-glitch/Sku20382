@@ -959,6 +959,7 @@ interface Module8Props {
   onToggleCompleted: (id: ModuleId) => void;
   onResetProgress: () => void;
   onOpenSlide: (src: string, title: string) => void;
+  onOpenAssignment?: () => void;
 }
 
 export const Module8View: React.FC<Module8Props> = ({
@@ -968,6 +969,7 @@ export const Module8View: React.FC<Module8Props> = ({
   onToggleCompleted,
   onResetProgress,
   onOpenSlide,
+  onOpenAssignment,
 }) => {
   const [tab, setTab] = useState<'progres' | 'kerjaya' | 'galeri'>('progres');
 
@@ -999,14 +1001,25 @@ export const Module8View: React.FC<Module8Props> = ({
                 Semua interaksi 3D, aktiviti mini, peta minda dan markah kuiz direkodkan secara automatik.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={onResetProgress}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              Set Semula Progres
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              {onOpenAssignment && (
+                <button
+                  type="button"
+                  onClick={onOpenAssignment}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-amber-700 cursor-pointer"
+                >
+                  <span>Latihan Kendiri &amp; Hantar Telegram →</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onResetProgress}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Set Semula Progres
+              </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
