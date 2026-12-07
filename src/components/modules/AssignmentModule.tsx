@@ -9,11 +9,12 @@ import {
   Copy,
   Download,
   ExternalLink,
+  Eye,
   FileDown,
   FileText,
   HelpCircle,
+  Paperclip,
   RotateCcw,
-  Send,
   Share2,
   UserCheck,
   XCircle,
@@ -129,6 +130,8 @@ export const AssignmentModule: React.FC<AssignmentModuleProps> = ({
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<ValidatedSubmissionResult | null>(null);
   const [generatedPdf, setGeneratedPdf] = useState<GeneratedAssignmentPdf | null>(null);
+  const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null);
+  const [showPdfPreview, setShowPdfPreview] = useState(false);
   const [copiedReport, setCopiedReport] = useState(false);
   const [nativeShareNotice, setNativeShareNotice] = useState<string | null>(null);
 
@@ -146,6 +149,18 @@ export const AssignmentModule: React.FC<AssignmentModuleProps> = ({
     }
   }, [selectedTopic, draft]);
 
+  useEffect(() => {
+    if (!generatedPdf) {
+      setPdfBlobUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(generatedPdf.blob);
+    setPdfBlobUrl(url);
+    return () => {
+      URL.revokeObjectURL(url);
+    };
+  }, [generatedPdf]);
+
   const handleSwitchTopic = (nextTopic: TopicId) => {
     if (nextTopic === selectedTopic) return;
     const loaded = loadDraft(nextTopic, {
@@ -162,6 +177,7 @@ export const AssignmentModule: React.FC<AssignmentModuleProps> = ({
     setSubmitError(null);
     setReceipt(null);
     setGeneratedPdf(null);
+    setShowPdfPreview(false);
     setNativeShareNotice(null);
   };
 
@@ -215,6 +231,14 @@ export const AssignmentModule: React.FC<AssignmentModuleProps> = ({
     [progress, summary]
   );
 
+  const isInsideIframe = useMemo(() => {
+    try {
+      return typeof window !== 'undefined' && window.self !== window.top;
+    } catch {
+      return true;
+    }
+  }, []);
+
   const canNativeSharePdf = useMemo(() => {
     if (!generatedPdf || typeof navigator === 'undefined') return false;
     if (typeof navigator.share !== 'function' || typeof navigator.canShare !== 'function') {
@@ -226,15 +250,6 @@ export const AssignmentModule: React.FC<AssignmentModuleProps> = ({
       return false;
     }
   }, [generatedPdf]);
-
-  const telegramShareUrl = useMemo(() => {
-    if (!receipt) return '#';
-    const currentUrl =
-      typeof window !== 'undefined' ? window.location.origin : 'https://t.me';
-    return `https://t.me/share/url?url=${encodeURIComponent(currentUrl)}&text=${encodeURIComponent(
-      receipt.telegramSummaryText || receipt.reportText
-    )}`;
-  }, [receipt]);
 
   const handleGeneratePdfAndPrepare = () => {
     setSubmitError(null);
@@ -283,16 +298,28 @@ export const AssignmentModule: React.FC<AssignmentModuleProps> = ({
   const handleNativeSharePdf = async () => {
     if (!generatedPdf || !receipt) return;
     setNativeShareNotice(null);
+
+    if (!canNativeSharePdf) {
+      triggerPdfDownload(generatedPdf);
+      setNativeShareNotice(
+        isInsideIframe
+          ? `Kongsi fail terus disekat di dalam tetingkap pratonton (iframe). Fail PDF "${generatedPdf.filename}" telah dimuat turun — buka Telegram dan lampirkan fail tersebut, atau buka pautan Shared App terus di Chrome/Safari telefon.`
+          : `Pelayar peranti ini tidak menyokong perkongsian fail PDF terus ke aplikasi lain. Fail "${generatedPdf.filename}" telah dimuat turun ke folder Downloads — klik "Buka Aplikasi Telegram", pilih nama ${receipt.recipientName}, tekan ikon klip kertas (📎) dan pilih fail PDF tersebut.`
+      );
+      return;
+    }
+
     try {
+      // Pass ONLY the PDF file (and filename title, NEVER a URL) so Telegram receives a real .pdf document
       await navigator.share({
-        title: `Latihan Kendiri ${ASSIGNMENT_META.courseCode} - ${receipt.studentName}`,
-        text: `Kepada ${receipt.recipientName}: Latihan Kendiri ${receipt.topicLabel} (${receipt.totalQuestions} Objektif & ${receipt.structuredAnswersList.length} Struktur) oleh ${receipt.studentName}.`,
+        title: generatedPdf.filename,
         files: [generatedPdf.file],
       });
     } catch (err) {
       if (err instanceof Error && err.name === 'AbortError') return;
+      triggerPdfDownload(generatedPdf);
       setNativeShareNotice(
-        'Pelayar tidak membenarkan perkongsian fail terus. Sila klik butang "Buka Telegram & Pilih Nama Pensyarah" dan lampirkan PDF yang telah dimuat turun.'
+        `Pelayar menyekat perkongsian fail automatik. Fail PDF "${generatedPdf.filename}" telah dimuat turun — buka Telegram, pilih ${receipt.recipientName}, dan tekan ikon klip kertas (📎) untuk melampirkan fail PDF tersebut.`
       );
     }
   };
@@ -1005,45 +1032,71 @@ export const AssignmentModule: React.FC<AssignmentModuleProps> = ({
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => triggerPdfDownload(generatedPdf)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-teal-300 bg-white px-3.5 py-2 text-xs font-bold text-teal-900 hover:bg-teal-100 cursor-pointer"
-                  >
-                    <Download className="h-4 w-4" />
-                    <span>Muat Turun Semula PDF</span>
-                  </button>
-                </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setShowPdfPreview((v) => !v)}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-300 bg-white px-3.5 py-2 text-xs font-bold text-indigo-800 hover:bg-indigo-50 cursor-pointer"
+                    >
+                      <Eye className="h-4 w-4" />
+                      <span>{showPdfPreview ? 'Tutup Pratonton PDF' : 'Pratonton Fail PDF'}</span>
+                    </button>
 
-                {/* Telegram Send Action Bar */}
-                <div className="rounded-xl border border-indigo-200 bg-white p-4 space-y-3">
-                  <p className="text-xs font-bold uppercase tracking-wider text-indigo-800">
-                    Langkah Terakhir: Pilih Nama &quot;{receipt.recipientName}&quot; di Telegram &amp; Hantar
-                  </p>
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    {canNativeSharePdf && (
+                    {pdfBlobUrl ? (
+                      <a
+                        href={pdfBlobUrl}
+                        download={generatedPdf.filename}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-teal-300 bg-white px-3.5 py-2 text-xs font-bold text-teal-900 hover:bg-teal-100 cursor-pointer"
+                      >
+                        <Download className="h-4 w-4" />
+                        <span>Muat Turun Fail PDF</span>
+                      </a>
+                    ) : (
                       <button
                         type="button"
-                        onClick={handleNativeSharePdf}
-                        className="inline-flex items-center gap-2 rounded-xl bg-indigo-700 px-5 py-2.5 text-sm font-bold text-white hover:bg-indigo-800 cursor-pointer"
+                        onClick={() => triggerPdfDownload(generatedPdf)}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-teal-300 bg-white px-3.5 py-2 text-xs font-bold text-teal-900 hover:bg-teal-100 cursor-pointer"
                       >
-                        <Share2 className="h-4 w-4" />
-                        <span>Kongsi Terus Fail PDF ke Telegram</span>
+                        <Download className="h-4 w-4" />
+                        <span>Muat Turun Fail PDF</span>
                       </button>
                     )}
+                  </div>
+                </div>
+
+                {showPdfPreview && pdfBlobUrl && (
+                  <div className="rounded-xl border border-slate-300 bg-white overflow-hidden">
+                    <iframe
+                      src={pdfBlobUrl}
+                      title={`Pratonton ${generatedPdf.filename}`}
+                      className="w-full h-[420px]"
+                    />
+                  </div>
+                )}
+
+                {/* Telegram PDF Share Action Bar (NO website link card) */}
+                <div className="rounded-xl border border-indigo-200 bg-white p-4 space-y-3">
+                  <p className="text-xs font-bold uppercase tracking-wider text-indigo-800">
+                    Hantar Fail PDF Sebenar ke Telegram ({receipt.recipientName})
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={handleNativeSharePdf}
+                      className="inline-flex items-center gap-2 rounded-xl bg-indigo-700 px-5 py-2.5 text-sm font-bold text-white hover:bg-indigo-800 cursor-pointer transition-colors"
+                    >
+                      <Share2 className="h-4 w-4" />
+                      <span>Kongsi Fail PDF ke Telegram</span>
+                    </button>
 
                     <a
-                      href={telegramShareUrl}
+                      href="https://t.me/"
                       target="_blank"
                       rel="noopener noreferrer"
-                      className={`inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold transition-colors ${
-                        canNativeSharePdf
-                          ? 'border-2 border-indigo-700 bg-white text-indigo-800 hover:bg-indigo-50'
-                          : 'bg-indigo-700 text-white hover:bg-indigo-800'
-                      }`}
+                      className="inline-flex items-center gap-2 rounded-xl border-2 border-indigo-700 bg-white px-4 py-2 text-sm font-bold text-indigo-800 hover:bg-indigo-50 transition-colors"
                     >
-                      <Send className="h-4 w-4" />
-                      <span>Buka Telegram &amp; Pilih Nama {receipt.recipientName}</span>
+                      <Paperclip className="h-4 w-4" />
+                      <span>Buka Telegram (Lampir Fail PDF)</span>
                       <ExternalLink className="h-3.5 w-3.5" />
                     </a>
 
@@ -1060,20 +1113,34 @@ export const AssignmentModule: React.FC<AssignmentModuleProps> = ({
                       ) : (
                         <>
                           <Copy className="h-4 w-4" />
-                          <span>Salin Ringkasan</span>
+                          <span>Salin Teks Ringkasan</span>
                         </>
                       )}
                     </button>
                   </div>
 
                   <p className="text-xs text-slate-600 leading-relaxed">
-                    Apabila aplikasi Telegram terbuka, pilih nama <strong>{receipt.recipientName}</strong>{' '}
-                    daripada senarai kenalan anda untuk menghantar laporan bersama fail PDF{' '}
-                    <code className="font-mono font-semibold">{generatedPdf.filename}</code> yang telah dimuat turun.
+                    {canNativeSharePdf ? (
+                      <>
+                        Klik <strong>Kongsi Fail PDF ke Telegram</strong>, pilih aplikasi Telegram dan pilih nama{' '}
+                        <strong>{receipt.recipientName}</strong> untuk menghantar terus dokumen{' '}
+                        <code className="font-mono font-semibold">{generatedPdf.filename}</code>.
+                      </>
+                    ) : (
+                      <>
+                        Pada pelayar komputer atau mod pratonton iframe, fungsi kongsi fail automatik mungkin disekat. Klik{' '}
+                        <strong>Muat Turun Fail PDF</strong>, kemudian tekan{' '}
+                        <strong>Buka Telegram (Lampir Fail PDF)</strong>, pilih chat{' '}
+                        <strong>{receipt.recipientName}</strong> dan tekan ikon klip kertas (📎) untuk menghantar fail{' '}
+                        <code className="font-mono font-semibold">{generatedPdf.filename}</code>.
+                      </>
+                    )}
                   </p>
 
                   {nativeShareNotice && (
-                    <p className="text-xs font-semibold text-amber-800">{nativeShareNotice}</p>
+                    <div className="rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs font-semibold text-amber-950 leading-relaxed">
+                      {nativeShareNotice}
+                    </div>
                   )}
                 </div>
               </div>

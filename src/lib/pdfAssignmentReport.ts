@@ -266,5 +266,5 @@ export function triggerPdfDownload(pdf: GeneratedAssignmentPdf): void {
   document.body.appendChild(anchor);
   anchor.click();
   document.body.removeChild(anchor);
-  window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+  window.setTimeout(() => URL.revokeObjectURL(url), 15000);
 }
